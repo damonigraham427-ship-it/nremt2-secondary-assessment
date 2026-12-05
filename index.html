@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NREMT #2 — Secondary Assessment</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;line-height:1.6;color:#111;max-width:900px;margin:0 auto;padding:24px 16px 64px;background:#fff}
+header{border-bottom:2px solid #111;padding-bottom:16px;margin-bottom:24px}
+h1{font-size:1.8rem;line-height:1.25;margin:0 0 12px}
+nav a{display:inline-block;margin:0 16px 8px 0;color:#0645ad}
+#count{font-weight:700}
+article{border:1px solid #ccc;border-radius:8px;padding:16px;margin:0 0 16px}
+article h2{font-size:1.15rem;margin:0 0 8px}
+article p{margin:6px 0}
+.label{font-weight:700}
+</style>
+</head>
+<body>
+<header>
+<h1>NREMT #2 — Secondary Assessment</h1>
+<nav>
+<a href="https://study.pocketprep.com/quiz/baLc4mp6sn">Pocket Prep review page</a>
+<a href="https://study.pocketprep.com/quiz/9fNEnO8mXD">Pocket Prep review page</a>
+<a href="https://study.pocketprep.com/quiz/lIz2p8XagW">Pocket Prep review page</a>
+<a href="https://damonigraham427-ship-it.github.io/exams/exams.html">&larr; Exams</a>
+</nav>
+<p id="count">Loading entries&hellip;</p>
+</header>
+<main id="entries"></main>
+<script>
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function parseEntry(line){
+  var m=line.match(/^(\d+)\s*\|\s*Scenario:\s*(.*)$/);
+  var num, rest;
+  if(m){num=m[1]; rest=m[2];}
+  else{
+    m=line.match(/^(\d+)[\.\)]\s+(.*)$/);
+    if(!m) return null;
+    num=m[1]; rest=m[2];
+  }
+  rest=rest.replace(/^Scenario:\s*/,'');
+  var segments=rest.split(/\s+\u2014\s+(?=Tests:|Correct:|Point:)/);
+  if(segments.length===1) segments=rest.split(/\s+\|\s+(?=Tests:|Correct:|Point:)/);
+  var scenario=segments[0]||'';
+  var tests='', correct='', point='';
+  segments.slice(1).forEach(function(seg){
+    if(seg.indexOf('Tests:')===0) tests=seg.slice(6).trim();
+    else if(seg.indexOf('Correct:')===0) correct=seg.slice(8).trim();
+    else if(seg.indexOf('Point:')===0) point=seg.slice(6).trim();
+  });
+  return {num:num, scenario:scenario, tests:tests, correct:correct, point:point};
+}
+fetch('data.md').then(function(r){if(!r.ok) throw new Error('Could not load data.md'); return r.text();}).then(function(text){
+  var entries=[];
+  text.split(/\r?\n/).forEach(function(line){
+    var e=parseEntry(line.trim());
+    if(e) entries.push(e);
+  });
+  document.getElementById('count').textContent=entries.length+' entries';
+  var main=document.getElementById('entries');
+  entries.forEach(function(e){
+    var a=document.createElement('article');
+    a.className='entry';
+    a.innerHTML='<h2>'+esc(e.num)+'</h2>'
+      +'<p><span class="label">Scenario:</span> '+esc(e.scenario)+'</p>'
+      +(e.tests?'<p><span class="label">Tests:</span> '+esc(e.tests)+'</p>':'')
+      +(e.correct?'<p><span class="label">Correct:</span> '+esc(e.correct)+'</p>':'')
+      +(e.point?'<p><span class="label">Point:</span> '+esc(e.point)+'</p>':'');
+    main.appendChild(a);
+  });
+}).catch(function(err){
+  document.getElementById('count').textContent='Could not load entries: '+err.message;
+});
+</script>
+</body>
+</html>
