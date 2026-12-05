@@ -81,6 +81,7 @@ function parseBlock(block){
   var multi=/Select all that apply|Choose two|Choose three|\(Choose/i.test(stem)||answerLetters.length>1;
   return {id:id,stem:stem,choices:choices,correct:answerLetters,point:point,multi:multi};
 }
+var questions=[];
 function updateProgress(){
   var total=questions.length;
   var answered=questions.filter(function(q){
