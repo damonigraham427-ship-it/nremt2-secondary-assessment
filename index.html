@@ -11,6 +11,13 @@ h1{font-size:1.8rem;line-height:1.25;margin:0 0 12px}
 nav a{display:inline-block;margin:0 16px 8px 0;color:#0645ad}
 #count{font-weight:700}
 #reset-btn{margin:8px 0 0;padding:8px 14px;cursor:pointer;font:inherit;font-weight:700}
+#reset-dialog{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:100}
+#reset-dialog.open{display:flex}
+.reset-dialog-box{background:#fff;border:1px solid #111;border-radius:8px;padding:24px;max-width:420px;margin:16px}
+.reset-dialog-box p{margin:0 0 16px}
+.reset-dialog-actions{display:flex;gap:12px}
+#reset-confirm-btn{padding:8px 14px;cursor:pointer;font:inherit;font-weight:700;background:#222;color:#fff;border:1px solid #222;border-radius:6px}
+#reset-cancel-btn{padding:8px 14px;cursor:pointer;font:inherit;font-weight:700;background:#fff;color:#111;border:1px solid #999;border-radius:6px}
 article{border:1px solid #ccc;border-radius:8px;padding:16px;margin:0 0 16px}
 article p{margin:6px 0}
 .choice{display:block;width:100%;text-align:left;background:#fff;border:1px solid #999;border-radius:6px;padding:10px 12px;margin:6px 0;cursor:pointer;font:inherit;line-height:1.5;color:#111}
@@ -55,6 +62,15 @@ article p{margin:6px 0}
 </nav>
 <p id="count">Loading questions&hellip;</p>
 <button id="reset-btn" type="button">Reset test</button>
+<div id="reset-dialog" role="dialog" aria-modal="true" aria-label="Reset this test?">
+<div class="reset-dialog-box">
+<p>Reset this test? All your saved answers for this subject will be cleared.</p>
+<div class="reset-dialog-actions">
+<button id="reset-confirm-btn" type="button">Reset test</button>
+<button id="reset-cancel-btn" type="button">Cancel</button>
+</div>
+</div>
+</div>
 </header>
 <main id="entries"></main>
 <section id="formats-section">
@@ -431,7 +447,16 @@ window.addEventListener('storage',function(e){
  }catch(err){}
 });
 document.getElementById('reset-btn').addEventListener('click',function(){
- if(!confirm('Reset this test? All your saved answers for this subject will be cleared.')){return;}
+ document.getElementById('reset-dialog').classList.add('open');
+});
+document.getElementById('reset-dialog').addEventListener('click',function(e){
+ if(e.target===this)this.classList.remove('open');
+});
+document.getElementById('reset-cancel-btn').addEventListener('click',function(){
+ document.getElementById('reset-dialog').classList.remove('open');
+});
+document.getElementById('reset-confirm-btn').addEventListener('click',function(){
+ document.getElementById('reset-dialog').classList.remove('open');
  state={questions:{},scrollY:0};
  touched={};
  try{localStorage.setItem(KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}
