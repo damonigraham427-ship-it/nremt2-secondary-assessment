@@ -24,8 +24,6 @@ article p{margin:6px 0}
 .multi-hint{font-style:italic;color:#555}
 .point{margin-top:10px}
 .label{font-weight:700}
-#missed-section{margin-top:32px;border-top:2px solid #111;padding-top:8px}
-#missed-section h2{font-size:1.5rem;margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -40,10 +38,6 @@ article p{margin:6px 0}
 <p id="count">Loading questions&hellip;</p>
 </header>
 <main id="entries"></main>
-<section id="missed-section">
-<h2>Missed questions</h2>
-<div id="missed-list"></div>
-</section>
 <script>
 if('scrollRestoration' in history){history.scrollRestoration='manual';}
 var STATE_KEY='nremt2-state-v1';
@@ -89,93 +83,6 @@ function updateProgress(){
     return st&&st.judged;
   }).length;
   document.getElementById('count').textContent='Answered: '+answered+' of '+total;
-}
-function buildMissedArticle(q){
-  var a=document.createElement('article');
-  a.className='question missed-question';
-  a.setAttribute('data-q',q.id);
-  var stem=document.createElement('p');
-  stem.innerHTML='<span class="label">Q'+q.id+'. </span>'+q.stem;
-  a.appendChild(stem);
-  if(q.multi){
-    var hint=document.createElement('p');
-    hint.className='multi-hint';
-    hint.textContent='Select all that apply.';
-    a.appendChild(hint);
-  }
-  var attempt=[];
-  function judgeMissed(){
-    var st=getState(q.id);
-    var correct;
-    if(q.multi){
-      var ps=attempt.slice().sort();
-      var cs=q.correct.slice().sort();
-      correct=ps.length===cs.length&&ps.every(function(v,i){return v===cs[i];});
-      st.picked=correct?q.correct.slice():attempt.slice();
-    }else{
-      correct=attempt[0]===q.correct[0];
-      st.picked=attempt.slice();
-    }
-    st.judged=true;
-    st.correct=correct;
-    saveState();
-    updateProgress();
-    var mainArt=document.querySelector('#entries article[data-q="'+q.id+'"]');
-    if(mainArt)applyState(mainArt,q);
-    renderMissed();
-  }
-  q.choices.forEach(function(c){
-    var btn=document.createElement('button');
-    btn.className='choice';
-    btn.setAttribute('data-letter',c.letter);
-    btn.textContent=c.letter+'. '+c.text;
-    btn.addEventListener('click',function(){
-      if(q.multi){
-        var i=attempt.indexOf(c.letter);
-        if(i===-1)attempt.push(c.letter);else attempt.splice(i,1);
-        a.querySelectorAll('.choice').forEach(function(b){
-          b.classList.toggle('selected',attempt.indexOf(b.getAttribute('data-letter'))!==-1);
-        });
-      }else{
-        attempt=[c.letter];
-        judgeMissed();
-      }
-    });
-    a.appendChild(btn);
-  });
-  if(q.multi){
-    var check=document.createElement('button');
-    check.className='check-btn';
-    check.textContent='Check answer';
-    check.addEventListener('click',judgeMissed);
-    a.appendChild(check);
-  }
-  if(q.point){
-    var point=document.createElement('p');
-    point.className='point';
-    point.hidden=true;
-    point.innerHTML='<span class="label">Point: </span>'+q.point;
-    a.appendChild(point);
-  }
-  return a;
-}
-function renderMissed(){
-  var list=document.getElementById('missed-list');
-  if(!list)return;
-  list.innerHTML='';
-  var missed=questions.filter(function(q){
-    var st=state.questions[q.id];
-    return st&&st.judged&&st.correct===false;
-  });
-  if(!missed.length){
-    var p=document.createElement('p');
-    p.textContent='No missed questions yet.';
-    list.appendChild(p);
-    return;
-  }
-  missed.forEach(function(q){
-    list.appendChild(buildMissedArticle(q));
-  });
 }
 function applyState(a,q){
   var st=getState(q.id);
@@ -241,7 +148,6 @@ fetch('questions.md').then(function(r){return r.text();}).then(function(text){
           saveState();
           applyState(a,q);
           updateProgress();
-          renderMissed();
         }
       });
       a.appendChild(btn);
@@ -261,7 +167,6 @@ fetch('questions.md').then(function(r){return r.text();}).then(function(text){
         saveState();
         applyState(a,q);
         updateProgress();
-        renderMissed();
       });
       a.appendChild(check);
     }
@@ -276,7 +181,6 @@ fetch('questions.md').then(function(r){return r.text();}).then(function(text){
     entries.appendChild(a);
   });
   updateProgress();
-  renderMissed();
   if(savedScroll){window.scrollTo(0,savedScroll);}
 });
 var savedScroll=state.scrollY||0;
