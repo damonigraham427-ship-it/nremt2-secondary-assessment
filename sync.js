@@ -4,7 +4,7 @@
 // Cloud copy: Firestore, document users/{uid}, field `state`, under the
 // per-subject key 'nremt2:secondary-assessment'. Same Firebase project and the
 // same Google sign-in flow as the master portal (exams/sync.js), so the
-// owner's existing Google sign-in covers this portal too.
+// owner's existing Google sign-in covers this portal too. Comments: the comments key 'nremt2-comments-secondary-assessment' is synced under its own cloud key 'nremt2:secondary-assessment-comments', with a per-entry merge (the newer ts wins for each question number).
 //
 // Merge rule (pull on load): per question, a judged answer beats an
 // unjudged one; otherwise the local answer wins and the cloud copy only
@@ -15,7 +15,7 @@
 // state (it is part of the same stored shape), so it restores on another
 // browser; answers are what the merge protects.
 //
-// Push: after a judged answer (any write to the local key) the state is
+// Push: after a judged answer (any write to the local key or the comments key) the state is
 // pushed to Firestore, debounced by 1200 ms, as in the master portal.
 //
 // This portal renders its questions from localStorage at load, so when
@@ -28,7 +28,7 @@
 (function () {
   'use strict';
   var LOCAL_KEY = 'nremt2-state-v2-secondary-assessment';
-  var CLOUD_KEY = 'nremt2:secondary-assessment';
+  var CLOUD_KEY = 'nremt2:secondary-assessment'; var COMMENTS_LOCAL_KEY = 'nremt2-comments-secondary-assessment'; var COMMENTS_CLOUD_KEY = 'nremt2:secondary-assessment-comments';
   var FIREBASE_CONFIG = {
     apiKey: 'AIzaSyBzbTvEvQqGYWPMu8EPQr4SPk_rWZhvsEA',
     authDomain: 'exams-sync.firebaseapp.com',
@@ -109,16 +109,16 @@
   }
 
   // ---- Push (debounced, like the master portal) ----
-  function schedulePush() {
+  function readLocalComments() { try { var raw = localStorage.getItem(COMMENTS_LOCAL_KEY); if (!raw) return {}; var parsed = JSON.parse(raw); return parsed && typeof parsed === 'object' ? parsed : {}; } catch (e) { return {}; } } function mergeComments(local, remote) { var out = {}; var keys = {}; Object.keys(local || {}).forEach(function (k) { keys[k] = true; }); Object.keys(remote || {}).forEach(function (k) { keys[k] = true; }); Object.keys(keys).forEach(function (k) { var l = (local || {})[k]; var r = (remote || {})[k]; if (l && r) { out[k] = (r.ts || 0) > (l.ts || 0) ? r : l; } else { out[k] = l || r; } }); return out; } function sameComments(a, b) { return JSON.stringify(a || {}) === JSON.stringify(b || {}); } function schedulePush() {
     if (!user || !db) { pushPending = true; return; }
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(pushCloud, PUSH_DELAY_MS);
   }
   function pushCloud() {
     if (!user || !db) return;
-    var state = readLocal();
+    var state = readLocal(); var comments = readLocalComments();
     var data = { updatedAt: Date.now(), state: {} };
-    data.state[CLOUD_KEY] = state;
+    data.state[CLOUD_KEY] = state; data.state[COMMENTS_CLOUD_KEY] = comments;
     setStatus('Saving\u2026');
     db.collection('users').doc(user.uid).set(data, { merge: true }).then(function () {
       setStatus(syncedLabel());
@@ -126,10 +126,10 @@
       setStatus('Sync error \u2014 will retry');
     });
   }
-  function pushMerged(merged) {
+  function pushMerged(merged, mergedComments) {
     if (!user || !db) return;
     var data = { updatedAt: Date.now(), state: {} };
-    data.state[CLOUD_KEY] = merged;
+    data.state[CLOUD_KEY] = merged; data.state[COMMENTS_CLOUD_KEY] = mergedComments;
     db.collection('users').doc(user.uid).set(data, { merge: true }).then(function () {
       setStatus(syncedLabel());
     }).catch(function () {
@@ -137,11 +137,11 @@
     });
   }
 
-  // Intercept writes to the local key so judged answers push to the cloud.
+  // Intercept writes to the local key or the comments key so judged answers and comments push to the cloud.
   // Installed immediately, before Firebase loads, so no answer is missed.
   localStorage.setItem = function (key, value) {
     nativeSetItem(key, value);
-    if (key === LOCAL_KEY) {
+    if (key === LOCAL_KEY || key === COMMENTS_LOCAL_KEY) {
       localWrites++;
       schedulePush();
     }
@@ -158,25 +158,25 @@
         return;
       }
       var remoteAll = (snap.data() || {}).state || {};
-      var remote = remoteAll[CLOUD_KEY];
+      var remote = remoteAll[CLOUD_KEY] || {}; var remoteComments = remoteAll[COMMENTS_CLOUD_KEY] || {};
       if (!remote || typeof remote !== 'object') {
         setStatus(syncedLabel());
         schedulePush();
         return;
       }
       var local = readLocal();
-      var merged = mergeStates(local, remote);
+      var merged = mergeStates(local, remote); var localComments = readLocalComments(); var mergedComments = mergeComments(localComments, remoteComments);
       var changedLocal = !sameState(merged, local);
-      var changedRemote = !sameState(merged, remote);
-      if (changedLocal) {
-        nativeSetItem(LOCAL_KEY, JSON.stringify(merged));
+      var changedRemote = !sameState(merged, remote); var changedLocalComments = !sameComments(mergedComments, localComments); var changedRemoteComments = !sameComments(mergedComments, remoteComments);
+      if (changedLocal || changedLocalComments) {
+        if (changedLocal) nativeSetItem(LOCAL_KEY, JSON.stringify(merged)); if (changedLocalComments) nativeSetItem(COMMENTS_LOCAL_KEY, JSON.stringify(mergedComments));
         if (!reloadDone && localWrites === 0) {
           reloadDone = true;
           location.reload();
           return;
         }
       }
-      if (changedRemote) pushMerged(merged);
+      if (changedRemote || changedRemoteComments) pushMerged(merged, mergedComments);
       else setStatus(syncedLabel());
     }).catch(function () {
       setStatus('Sync error \u2014 will retry');
