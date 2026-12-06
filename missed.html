@@ -40,7 +40,7 @@ article p{margin:6px 0}
 .fmt-target h3{margin:0 0 8px;font-size:1rem}
 .fmt-list{margin:8px 0}
 .fmt-list li{margin:4px 0}
-.fmt-correct{margin-top:10px}
+.fmt-correct{margin-top:10px}.comment-box{margin-top:12px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;background:#f9fafb}.comment-box .comment-label{font-weight:700;display:block;margin-bottom:6px}.comment-box textarea{width:100%;box-sizing:border-box;min-height:64px;padding:8px;font:inherit;border:1px solid #bbb;border-radius:6px;background:#fff;resize:vertical}.comment-box .comment-save-btn{margin-top:8px;padding:6px 12px;cursor:pointer;font:inherit;border:1px solid #222;border-radius:6px;background:#222;color:#fff}.comment-box .comment-saved{margin:8px 0 0;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -53,7 +53,7 @@ article p{margin:6px 0}
 <p id="empty" hidden>No missed questions yet.</p>
 </header>
 <main id="entries"></main>
-<script src="sync.js?v=1"></script>
+<script src="sync.js?v=2"></script>
 <script>
 if('scrollRestoration' in history){history.scrollRestoration='manual';}
 var KEY='nremt2-state-v2-secondary-assessment';
@@ -65,7 +65,7 @@ function readStored(){try{var r=localStorage.getItem(KEY);if(!r){return null;}va
 function betterQuestion(mine,theirs){if(!theirs){return mine;}if(!mine){return theirs;}if(theirs.judged&&!mine.judged){return theirs;}return mine;}
 function save(){try{var stored=readStored();var storedQuestions=(stored&&stored.questions&&typeof stored.questions==='object')?stored.questions:{};var merged={questions:{},scrollY:state.scrollY};var allKeys={};Object.keys(storedQuestions).forEach(function(k){allKeys[k]=true;});Object.keys(state.questions).forEach(function(k){allKeys[k]=true;});Object.keys(allKeys).forEach(function(k){var mine=state.questions[k];var theirs=storedQuestions[k];merged.questions[k]=touched[k]?mine:betterQuestion(mine,theirs);});localStorage.setItem(KEY,JSON.stringify(merged));}catch(e){}if(window.NREMTCloudSync&&typeof window.NREMTCloudSync.save==='function'){window.NREMTCloudSync.save(state);}}
 function getState(id){if(!state.questions[id]){state.questions[id]={picked:[],judged:false,correct:null};}return state.questions[id];}
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+var COMMENT_KEY='nremt2-comments-secondary-assessment';var COMMENT_PAGE='missed';function readComments(){try{var raw=localStorage.getItem(COMMENT_KEY);if(!raw)return{};var parsed=JSON.parse(raw);return parsed&&typeof parsed==='object'?parsed:{};}catch(e){return{};}}function getComment(num){var all=readComments();return all[String(num)]||null;}function saveComment(num,text){var all=readComments();if(text.trim()){all[String(num)]={text:text,ts:Date.now()};}else{delete all[String(num)];}localStorage.setItem(COMMENT_KEY,JSON.stringify(all));}function beaconComment(num,text,card){try{var stem='';if(card){var s=card.querySelector('.stem');if(s){stem=s.textContent.replace(/^Q\d+\.\s+/,'');}}var body=new URLSearchParams();body.set('entry.219176494','Secondary Assessment');body.set('entry.1287257947',COMMENT_PAGE);body.set('entry.1912735562',String(num));body.set('entry.2063218730',stem);body.set('entry.1152892490',text);body.set('entry.1649403813',text.trim()?'save':'delete');fetch('https://docs.google.com/forms/d/e/1FAIpQLScYrlXlf78Ba9O72MuGe3WTfD0zzgCr5krczguU8C_8BpbS9g/formResponse',{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});}catch(e){}}function buildCommentBox(num){var box=document.createElement('div');box.className='comment-box';var lab=document.createElement('label');lab.className='comment-label';lab.textContent='Comment';var ta=document.createElement('textarea');ta.rows=3;ta.placeholder='Add a comment about this question...';ta.setAttribute('aria-label','Comment on Q'+num);var saved=document.createElement('p');saved.className='comment-saved';saved.hidden=true;var btn=document.createElement('button');btn.type='button';btn.className='comment-save-btn';btn.textContent='Save comment';function refresh(){var c=getComment(num);if(c&&c.text){ta.value=c.text;saved.textContent='Saved comment: '+c.text;saved.hidden=false;}else{saved.hidden=true;saved.textContent='';}}btn.addEventListener('click',function(){saveComment(num,ta.value);beaconComment(num,ta.value,box.parentNode);refresh();});box.appendChild(lab);box.appendChild(ta);box.appendChild(btn);box.appendChild(saved);refresh();return box;}function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function distinctValues(rows){var out=[];rows.forEach(function(r){if(out.indexOf(r.answer)===-1)out.push(r.answer);});return out;}
 function splitPipe(s){return s.split('|').map(function(x){return x.trim();}).filter(function(x){return x.length>0;});}
 function parseFormatBlock(id,type,stem,blockText){
@@ -115,23 +115,23 @@ function updateEmpty(){var empty=document.getElementById('empty');var entries=do
 function createMissedQuestion(q){
 if(q.format)return createFormatArticle(q,'missed');
 var a=document.createElement('article');
-var stem=document.createElement('p');stem.innerHTML='<span class="label">Q'+q.id+'. </span>'+esc(q.stem);a.appendChild(stem);
+var stem=document.createElement('p');stem.className='stem';stem.innerHTML='<span class="label">Q'+q.id+'. </span>'+esc(q.stem);a.appendChild(stem);
 if(q.multi){var mh=document.createElement('p');mh.className='multi-hint';mh.textContent='Select all that apply.';a.appendChild(mh);}
 var picked=[];
 var result=document.createElement('p');result.className='result';result.hidden=true;
 var point=document.createElement('p');point.className='point';point.hidden=true;point.innerHTML='<span class="label">Point: </span>'+esc(q.point);
 var checkBtn=null;
-function judge(){var pickedSorted=picked.slice().sort();var correctSorted=q.correct.slice().sort();var correct=pickedSorted.length===correctSorted.length&&pickedSorted.every(function(v,i){return v===correctSorted[i];});var st=getState(q.id);st.picked=picked.slice();st.judged=true;st.correct=correct;touched[q.id]=true;save();if(correct){a.remove();updateEmpty();return;}picked=[];var btns=a.querySelectorAll('.choice');btns.forEach(function(b){b.disabled=false;b.classList.remove('selected','correct','wrong','missed');});if(checkBtn){checkBtn.disabled=false;checkBtn.hidden=false;}result.textContent='Incorrect—try again.';result.hidden=false;point.hidden=true;}
+function judge(){var pickedSorted=picked.slice().sort();var correctSorted=q.correct.slice().sort();var correct=pickedSorted.length===correctSorted.length&&pickedSorted.every(function(v,i){return v===correctSorted[i];});var st=getState(q.id);st.picked=picked.slice();st.judged=true;st.correct=correct;touched[q.id]=true;save();a.querySelectorAll('.choice').forEach(function(b){var letter=b.getAttribute('data-letter');b.disabled=true;b.classList.remove('selected');if(q.correct.indexOf(letter)>=0&&picked.indexOf(letter)>=0){b.classList.add('correct');}else if(picked.indexOf(letter)>=0){b.classList.add('wrong');}else if(q.correct.indexOf(letter)>=0){b.classList.add('missed');}});if(checkBtn){checkBtn.disabled=true;}result.textContent=correct?'Correct':'Incorrect—try again.';result.hidden=false;point.hidden=false;void 0;}
 q.choices.forEach(function(c){var btn=document.createElement('button');btn.className='choice';btn.setAttribute('data-letter',c.letter);btn.textContent=c.letter+'. '+c.text;btn.addEventListener('click',function(){if(q.multi){var i=picked.indexOf(c.letter);if(i===-1){picked.push(c.letter);btn.classList.add('selected');}else{picked.splice(i,1);btn.classList.remove('selected');}}else{picked=[c.letter];judge();}});a.appendChild(btn);});
 if(q.multi){checkBtn=document.createElement('button');checkBtn.className='check-btn';checkBtn.textContent='Check answer';checkBtn.addEventListener('click',function(){if(!picked.length){return;}judge();});a.appendChild(checkBtn);}
-a.appendChild(result);a.appendChild(point);
+a.appendChild(result);a.appendChild(point);a.appendChild(buildCommentBox(q.id));
 return a;
 }
 function fmtPoint(a,f){var p=document.createElement('p');p.className='point';p.innerHTML='<span class="label">Point: </span>'+esc(f.point);a.appendChild(p);return p;}
 function fmtResult(a,ok){var r=document.createElement('p');r.className='fmt-result '+(ok?'correct':'wrong');r.textContent=ok?'Correct':'Incorrect';a.appendChild(r);return r;}
 function lockFormatArticle(a,f){
 var st=getState(f.id);a.innerHTML='';
-var stem=document.createElement('p');stem.innerHTML='<span class="label">Q'+f.id+'. </span>'+esc(f.stem);a.appendChild(stem);
+var stem=document.createElement('p');stem.className='stem';stem.innerHTML='<span class="label">Q'+f.id+'. </span>'+esc(f.stem);a.appendChild(stem);
 fmtResult(a,st.correct);
 var picked=st.picked||[];
 if(f.format==='OT'||f.format==='DL'){
@@ -142,11 +142,11 @@ var yl=document.createElement('p');yl.textContent='Your list:';a.appendChild(yl)
 }else if(f.format==='DD'){
 f.targets.forEach(function(tgt){var box=document.createElement('div');box.className='fmt-target';var h3=document.createElement('h3');h3.textContent=tgt;box.appendChild(h3);f.rows.forEach(function(row,idx){if(row.answer!==tgt)return;var p=document.createElement('p');p.textContent=row.finding;p.className='fmt-result '+(picked[idx]===tgt?'correct':'wrong');box.appendChild(p);});f.pool.forEach(function(item,idx){if(picked[idx]===tgt&&f.rows[idx].answer!==tgt){var p2=document.createElement('p');p2.className='fmt-result wrong';p2.textContent='You placed: '+item+' (belongs in '+f.rows[idx].answer+')';box.appendChild(p2);}});a.appendChild(box);});
 }
-if(f.point)fmtPoint(a,f);
+if(f.point)fmtPoint(a,f);a.appendChild(buildCommentBox(f.id));
 }
 function createFormatArticle(f,mode){
 var a=document.createElement('article');
-var stem=document.createElement('p');stem.innerHTML='<span class="label">Q'+f.id+'. </span>'+esc(f.stem);a.appendChild(stem);
+var stem=document.createElement('p');stem.className='stem';stem.innerHTML='<span class="label">Q'+f.id+'. </span>'+esc(f.stem);a.appendChild(stem);
 var result=document.createElement('p');result.className='fmt-result';result.hidden=true;a.appendChild(result);
 var st=getState(f.id);
 var hint=document.createElement('p');hint.className='multi-hint';
@@ -154,10 +154,10 @@ var check=document.createElement('button');check.type='button';check.className='
 function addPoint(){if(f.point){var pt=document.createElement('p');pt.className='point';pt.hidden=true;pt.innerHTML='<span class="label">Point: </span>'+esc(f.point);a.appendChild(pt);}}
 function judge(picked,ok){
 var st2=getState(f.id);st2.picked=picked.slice();st2.judged=true;st2.correct=ok;touched[f.id]=true;save();
-if(ok){if(a.parentNode)a.parentNode.removeChild(a);updateEmpty();return;}
-st2.picked=[];save();
-var fresh=createFormatArticle(f,'missed');var r=fresh.querySelector('.fmt-result');if(r){r.textContent='Incorrect—try again.';r.hidden=false;r.classList.add('wrong');}
-if(a.parentNode)a.parentNode.replaceChild(fresh,a);
+lockFormatArticle(a,f);
+void 0;
+void 0;
+void 0;
 }
 if(f.format==='OT'||f.format==='DL'){
 var cols=f.format==='OT'?f.columns:f.labels;
@@ -166,7 +166,7 @@ hint.textContent='Select one for each row.';
 f.rows.forEach(function(row,i){var div=document.createElement('div');div.className='fmt-row';var lab=document.createElement('div');lab.className='fmt-finding';lab.textContent=row.finding;div.appendChild(lab);cols.forEach(function(col){var b=document.createElement('button');b.type='button';b.className='choice';b.textContent=col;if(sel[i]===col)b.classList.add('selected');b.addEventListener('click',function(){sel[i]=col;div.querySelectorAll('.choice').forEach(function(x){x.classList.remove('selected');});b.classList.add('selected');});div.appendChild(b);});a.appendChild(div);});
 a.appendChild(hint);
 check.addEventListener('click',function(){if(sel.some(function(v){return !v;})){hint.textContent='Select one for every row first.';return;}var ok=f.rows.every(function(row,i){return sel[i]===row.answer;});judge(sel.slice(),ok);});
-a.appendChild(check);addPoint();return a;
+a.appendChild(check);addPoint();a.appendChild(buildCommentBox(f.id));return a;
 }
 if(f.format==='BL'){
 var placed=(st.picked||[]).slice();
@@ -177,7 +177,7 @@ function renderBL(){poolDiv.innerHTML='';f.pool.forEach(function(item){if(placed
 renderBL();a.appendChild(poolDiv);a.appendChild(listTitle);a.appendChild(listOl);
 hint.textContent='Click the options in order to build your list.';a.appendChild(hint);
 check.addEventListener('click',function(){if(placed.length!==f.pool.length){hint.textContent='Place every option in your list first.';return;}var ok=placed.join('|')===f.answerOrder.join('|');judge(placed.slice(),ok);});
-a.appendChild(check);addPoint();return a;
+a.appendChild(check);addPoint();a.appendChild(buildCommentBox(f.id));return a;
 }
 if(f.format==='DD'){
 var items=f.pool.slice();
@@ -189,7 +189,7 @@ function renderDD(){ddPool.innerHTML='';items.forEach(function(item,idx){if(plac
 renderDD();a.appendChild(ddPool);a.appendChild(ddTargets);
 hint.textContent='Click an item, then click a box to place it.';a.appendChild(hint);
 check.addEventListener('click',function(){if(placedArr.some(function(v){return !v;})){hint.textContent='Place every item in a box first.';return;}var ok=f.rows.every(function(row,i){return placedArr[i]===row.answer;});judge(placedArr.slice(),ok);});
-a.appendChild(check);addPoint();return a;
+a.appendChild(check);addPoint();a.appendChild(buildCommentBox(f.id));return a;
 }
 return a;
 }
