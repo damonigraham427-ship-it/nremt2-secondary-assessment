@@ -127,7 +127,7 @@ if(inPoint){point+=' '+line;return;}
 var cm=line.match(/^([A-E])\.\s+(.*)$/);
 if(cm){choices.push({letter:cm[1],text:cm[2]});return;}
 var am=line.match(/^Answer:\s*([A-E](?:\s*,\s*[A-E])*)\s*$/);
-if(am){answer=am[1].split(',.map(function(s){return s.trim();});return;}
+if(am){answer=am[1].split(',').map(function(s){return s.trim();});return;}
 });
 if(!choices.length||!answer.length)return null;
 return {id:id,stem:stem,choices:choices,correct:answer,multi:answer.length>1,point:point,format:null};
